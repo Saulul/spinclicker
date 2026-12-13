@@ -88,7 +88,7 @@ class StatusPill(QLabel):
         self.setStyleSheet(
             f"QLabel {{ color: {color.name()}; background: rgba({color.red()}, {color.green()}, {color.blue()}, 30);"
             f" border: 1px solid rgba({color.red()}, {color.green()}, {color.blue()}, 90);"
-            " border-radius: 11px; padding: 2px 10px; font-size: 8.5pt; font-weight: 600; }"
+            " border-radius: 11px; padding: 2px 10px; font-size: 11px; font-weight: 600; }"
         )
 
 

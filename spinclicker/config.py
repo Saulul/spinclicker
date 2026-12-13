@@ -1,10 +1,11 @@
-"""Settings and calibration, persisted as JSON in %APPDATA%\\SpinClicker."""
+"""Settings and calibration, persisted as JSON in the per-user app data folder."""
 
 from __future__ import annotations
 
 import base64
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -39,8 +40,12 @@ class Calibration:
 
 
 def default_path() -> Path:
-    base = os.environ.get("APPDATA")
-    root = Path(base) if base else Path.home() / ".config"
+    if sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support"
+    elif os.environ.get("APPDATA"):
+        root = Path(os.environ["APPDATA"])
+    else:
+        root = Path.home() / ".config"
     return root / "SpinClicker" / "config.json"
 
 

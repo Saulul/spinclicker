@@ -5,7 +5,8 @@ from __future__ import annotations
 import dataclasses
 import time
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -87,7 +88,7 @@ def _fmt_duration(seconds: float | None) -> str:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, check_permissions: bool = True) -> None:
         super().__init__()
         self.settings, self.calib = config.load()
         self.io = DesktopIO()
@@ -117,6 +118,8 @@ class MainWindow(QMainWindow):
         self._clock_timer.start()
         self._refresh_all()
         self._log("Ready. F6 starts / pauses, F7 stops.")
+        if check_permissions:
+            QTimer.singleShot(400, self._check_permissions)
 
     # ------------------------------------------------------------------ UI
 
@@ -421,9 +424,11 @@ class MainWindow(QMainWindow):
 
     def _setup_hotkeys(self) -> None:
         self.hotkeys = GlobalHotkeys(QApplication.instance())
-        for vk, name, handler in ((desktop.VK_F6, "F6", self._toggle_run), (desktop.VK_F7, "F7", self._stop)):
-            if not self.hotkeys.register(vk, handler):
-                self._log(f"{name} is already used by another app; use the buttons instead.")
+        self.hotkey_failures: list[str] = []
+        for key, handler in (("F6", self._toggle_run), ("F7", self._stop)):
+            if not self.hotkeys.register(key, handler):
+                self.hotkey_failures.append(key)
+                self._log(f"{key} is already used by another app; use the buttons instead.")
 
     def _setup_tray(self) -> None:
         self.tray = None
@@ -439,6 +444,26 @@ class MainWindow(QMainWindow):
             lambda reason: self._show_normal() if reason == QSystemTrayIcon.ActivationReason.Trigger else None
         )
         self.tray.show()
+
+    def _check_permissions(self) -> None:
+        """macOS: SpinClicker needs Screen Recording to see the game and Accessibility to click it."""
+        missing = desktop.missing_permissions()
+        if not missing:
+            return
+        names = " and ".join(missing)
+        self._log(f"Needs {names} access (System Settings › Privacy & Security).")
+        box = QMessageBox(self)
+        box.setWindowTitle("SpinClicker")
+        box.setText(f"SpinClicker needs {names} access to see and click the game.")
+        box.setInformativeText(
+            "Turn SpinClicker on in System Settings › Privacy & Security, then quit and reopen it."
+        )
+        open_button = box.addButton("Open System Settings", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is open_button:
+            desktop.request_permissions()  # adds SpinClicker to the lists
+            QDesktopServices.openUrl(QUrl(desktop.SETTINGS_URLS[missing[0]]))
 
     def _show_normal(self) -> None:
         self.showNormal()
@@ -564,7 +589,7 @@ class MainWindow(QMainWindow):
             return "Pick the spin button first (step 1)."
         if s.count >= s.target:
             return "The target is already reached. Raise the target or reset the count."
-        own = desktop.window_rect(int(self.winId()))
+        own = desktop.window_rect(self)
         b = c.button
         if own.left <= b.x < own.left + own.width and own.top <= b.y < own.top + own.height:
             return "This window is covering the spin button. Move it out of the way first."

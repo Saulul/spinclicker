@@ -1,22 +1,17 @@
-"""Windows desktop access: screen capture, mouse input, global hotkeys and sounds.
+"""Windows backend: mouse input, window geometry, global hotkeys and sounds (Win32 via ctypes).
 
-All coordinates are physical screen pixels. Qt makes the process per-monitor
-DPI aware, so GetCursorPos/SetCursorPos and mss agree on every monitor.
+Coordinates are physical pixels: Qt makes the process per-monitor DPI aware,
+so GetCursorPos/SetCursorPos and the screen capture agree on every monitor.
 """
 
 from __future__ import annotations
 
 import ctypes
-import threading
 import time
 import winsound
 from ctypes import wintypes
 
-import mss
-import numpy as np
-from mss.exception import ScreenShotError
-
-from .vision import Point, Rect
+from ..vision import Point, Rect
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
@@ -26,8 +21,7 @@ MOUSEEVENTF_LEFTUP = 0x0004
 
 WM_HOTKEY = 0x0312
 MOD_NOREPEAT = 0x4000
-VK_F6 = 0x75
-VK_F7 = 0x76
+HOTKEY_CODES = {"F6": 0x75, "F7": 0x76}  # virtual-key codes
 
 
 class _MOUSEINPUT(ctypes.Structure):
@@ -105,71 +99,29 @@ def left_click(p: Point, hold_s: float = 0.05) -> None:
     _send_mouse(MOUSEEVENTF_LEFTUP)
 
 
-def window_rect(hwnd: int) -> Rect:
+def window_rect(widget) -> Rect:
+    """A top-level Qt widget's frame in physical pixels."""
     r = wintypes.RECT()
-    user32.GetWindowRect(hwnd, ctypes.byref(r))
+    user32.GetWindowRect(int(widget.winId()), ctypes.byref(r))
     return Rect(r.left, r.top, r.right - r.left, r.bottom - r.top)
 
 
-class CaptureError(RuntimeError):
-    """The screen can't be read, e.g. the workstation is locked or a UAC prompt is up."""
-
-
-def grab_virtual_screen() -> tuple[np.ndarray, Point]:
-    """Capture every monitor at once. Returns (BGR image, its top-left in screen coords)."""
-    with mss.MSS() as sct:
-        mon = sct.monitors[0]
-        return _grab(sct, mon), Point(mon["left"], mon["top"])
-
-
-def _grab(sct: mss.MSS, region: dict) -> np.ndarray:
-    try:
-        shot = sct.grab(region)
-    except ScreenShotError as exc:
-        raise CaptureError("Can't read the screen (is it locked?)") from exc
-    return np.asarray(shot, dtype=np.uint8)[:, :, :3].copy()
-
-
-class DesktopIO:
-    """The real `engine.Desktop`. Safe to share between threads."""
-
-    def __init__(self) -> None:
-        self._local = threading.local()
-
-    def _sct(self) -> mss.MSS:
-        sct = getattr(self._local, "sct", None)
-        if sct is None:
-            sct = self._local.sct = mss.MSS()
-        return sct
-
-    def now(self) -> float:
-        return time.monotonic()
-
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
-
-    def grab(self, rect: Rect) -> np.ndarray:
-        return _grab(self._sct(), {"left": rect.left, "top": rect.top, "width": rect.width, "height": rect.height})
-
-    def cursor_pos(self) -> Point:
-        return cursor_pos()
-
-    def move_cursor(self, p: Point) -> None:
-        set_cursor_pos(p)
-
-    def click(self, p: Point) -> None:
-        left_click(p)
-
-
-def register_hotkey(hotkey_id: int, vk: int, modifiers: int = 0) -> bool:
+def register_hotkey(hotkey_id: int, key: str) -> bool:
     """Deliver WM_HOTKEY to this thread's message queue (the Qt main thread)."""
-    return bool(user32.RegisterHotKey(None, hotkey_id, modifiers | MOD_NOREPEAT, vk))
+    return bool(user32.RegisterHotKey(None, hotkey_id, MOD_NOREPEAT, HOTKEY_CODES[key]))
 
 
 def unregister_hotkey(hotkey_id: int) -> None:
     user32.UnregisterHotKey(None, hotkey_id)
 
 
+def missing_permissions() -> list[str]:
+    return []
+
+
+def request_permissions() -> None:
+    pass
+
+
 def beep(kind: str = "info") -> None:
-    sound = winsound.MB_ICONEXCLAMATION if kind == "warning" else winsound.MB_ICONASTERISK
-    winsound.MessageBeep(sound)
+    winsound.MessageBeep(winsound.MB_ICONEXCLAMATION if kind == "warning" else winsound.MB_ICONASTERISK)

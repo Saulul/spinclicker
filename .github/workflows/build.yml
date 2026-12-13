@@ -1,0 +1,112 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            asset: SpinClicker.exe
+          - name: macOS (Apple Silicon)
+            os: macos-15
+            asset: SpinClicker-macOS-AppleSilicon.zip
+          - name: macOS (Intel)
+            os: macos-15-intel
+            asset: SpinClicker-macOS-Intel.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python packaging/make_icon.py build/spinclicker.ico
+          python -m PyInstaller --noconfirm --clean packaging/SpinClicker.spec
+          Copy-Item dist/SpinClicker.exe "${{ matrix.asset }}"
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          QT_QPA_PLATFORM=offscreen python packaging/make_icon.py build/spinclicker.icns
+          python -m PyInstaller --noconfirm --clean packaging/SpinClicker.spec
+          codesign --force --deep --sign - dist/SpinClicker.app
+          codesign --verify --deep --strict dist/SpinClicker.app
+          ditto -c -k --sequesterRsrc --keepParent dist/SpinClicker.app "${{ matrix.asset }}"
+
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $p = Start-Process -FilePath dist/SpinClicker.exe -ArgumentList "--self-test", "selftest" -Wait -PassThru
+          Get-Content selftest/self-test.json
+          exit $p.ExitCode
+
+      - name: Self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          dist/SpinClicker.app/Contents/MacOS/SpinClicker --self-test selftest
+          cat selftest/self-test.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-test-${{ runner.os }}-${{ runner.arch }}
+          path: selftest/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: SpinClicker*
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd assets
+          sha256sum * > SHA256SUMS.txt
+          cat > ../notes.md <<'EOF'
+          **Windows**: download `SpinClicker.exe` and run it. If SmartScreen warns you, choose **More info → Run anyway**.
+
+          **macOS**: download the zip for your Mac (Apple Silicon or Intel), unzip it and move SpinClicker to Applications.
+          The app isn't notarized, so the first time you open it macOS blocks it: go to **System Settings › Privacy & Security**
+          and click **Open Anyway**. SpinClicker then asks for **Screen Recording** and **Accessibility** access.
+
+          Checksums are in `SHA256SUMS.txt`.
+          EOF
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" \
+            --title "SpinClicker ${GITHUB_REF_NAME#v}" --notes-file ../notes.md

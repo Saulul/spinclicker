@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "spinclicker"
-version = "1.0.0"
+version = "1.1.0"
 description = "Clicks a game's spin button when it's ready, confirms each spin visually and stops at a target count."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,7 +21,7 @@ dev = ["pytest>=8", "pyinstaller>=6"]
 spinclicker = "spinclicker.app:main"
 
 [tool.setuptools]
-packages = ["spinclicker", "spinclicker.ui"]
+packages = ["spinclicker", "spinclicker.desktop", "spinclicker.ui"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

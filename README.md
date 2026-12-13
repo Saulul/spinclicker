@@ -1,12 +1,16 @@
 # SpinClicker
 
 Clicks a game's spin button whenever it's ready, confirms each spin on screen, and stops at a
-target count. Windows 10/11.
+target count. Windows 10/11 and macOS 12+.
 
 ## Download
 
-Get `SpinClicker.exe` from the [latest release](../../releases/latest). It isn't code-signed, so if
-SmartScreen warns you, choose **More info → Run anyway**.
+From the [latest release](../../releases/latest):
+
+- **Windows**: `SpinClicker.exe`. If SmartScreen warns you, choose **More info → Run anyway**.
+- **macOS**: the zip for your Mac (Apple Silicon or Intel); move SpinClicker to Applications. The first
+  time, macOS blocks it: click **Open Anyway** in System Settings › Privacy & Security, then allow
+  **Screen Recording** and **Accessibility** when asked.
 
 ## Use
 
@@ -15,8 +19,8 @@ SmartScreen warns you, choose **More info → Run anyway**.
 3. **Dismiss point** (optional): a spot that closes popups, clicked if the button stays unavailable too long.
 4. Set the target and press **F6**.
 
-**F6** start / pause / resume · **F7** stop · moving the mouse pauses. Settings and the count are
-saved between sessions.
+**F6** start / pause / resume · **F7** stop (on Mac laptops add **fn**) · moving the mouse pauses.
+Settings and the count are saved between sessions.
 
 ## Troubleshooting
 
@@ -35,3 +39,6 @@ python -m venv .venv
 .venv\Scripts\python -m pytest                       # tests
 powershell -ExecutionPolicy Bypass -File build.ps1   # dist\SpinClicker.exe
 ```
+
+Every push builds and smoke-tests Windows and both Mac versions on GitHub Actions; pushing a `v*` tag
+publishes them as a release.

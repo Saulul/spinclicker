@@ -1,12 +1,13 @@
 """Full-screen overlays for picking a point or dragging out an area.
 
-One overlay per monitor shows a frozen screenshot. Positions are read with
-GetCursorPos (physical pixels), so results are exact on mixed-DPI setups; Qt's
-logical coordinates are only used for drawing.
+One overlay per monitor shows a frozen screenshot. Positions come from the OS
+(physical pixels on Windows, points on macOS), so results are exact on mixed-DPI
+setups; Qt's logical coordinates are only used for drawing.
 """
 
 from __future__ import annotations
 
+import sys
 from enum import Enum
 
 import numpy as np
@@ -20,6 +21,7 @@ from . import theme
 from .widgets import to_qimage
 
 LOUPE_ZOOM = 8
+WINDOWS = sys.platform == "win32"
 
 
 class PickMode(Enum):
@@ -28,7 +30,7 @@ class PickMode(Enum):
 
 
 class ScreenPicker(QObject):
-    picked = Signal(object)  # Point or Rect, physical screen coordinates
+    picked = Signal(object)  # Point or Rect, in the OS's screen coordinates
     cancelled = Signal()
 
     def __init__(self, mode: PickMode, prompt: str, parent: QObject | None = None):
@@ -46,11 +48,18 @@ class ScreenPicker(QObject):
         for screen in QGuiApplication.screens():
             overlay = _Overlay(self, screen)
             self._overlays.append(overlay)
-            overlay.showFullScreen()
+            if WINDOWS:
+                overlay.showFullScreen()
+            else:  # on macOS full screen would open a separate Space
+                overlay.show()
             if screen is under_cursor:
                 overlay.raise_()
                 overlay.activateWindow()
                 overlay.setFocus()
+
+    @property
+    def overlay_count(self) -> int:
+        return len(self._overlays)
 
     def crop(self, rect: Rect) -> np.ndarray:
         return vision.crop(self.snapshot, self.origin, rect)
@@ -70,11 +79,12 @@ class ScreenPicker(QObject):
 
 class _Overlay(QWidget):
     def __init__(self, picker: ScreenPicker, screen):
-        super().__init__(
-            None,
-            Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool,
-        )
+        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
+        if WINDOWS:  # no taskbar entry; on macOS a tool window hides when the app loses focus
+            flags |= Qt.WindowType.Tool
+        super().__init__(None, flags)
         self._picker = picker
+        self._screen = screen
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setMouseTracking(True)
@@ -90,7 +100,7 @@ class _Overlay(QWidget):
     # ---- coordinate helpers ----
 
     def _ensure_image(self) -> None:
-        phys = desktop.window_rect(int(self.winId()))
+        phys = desktop.window_rect(self)
         if self._image is None or phys != self._phys:  # (re)cut if the window moved or resized
             self._phys = phys
             self._image = to_qimage(self._picker.crop(phys))
@@ -184,11 +194,12 @@ class _Overlay(QWidget):
 
     def _draw_prompt(self, p: QPainter) -> None:
         font = QFont(self.font())
-        font.setPointSizeF(11)
+        font.setPixelSize(15)
         p.setFont(font)
         text = f"{self._picker.prompt}     Esc or right-click to cancel"
         width = p.fontMetrics().horizontalAdvance(text) + 36
-        box = QRectF((self.width() - width) / 2, 28, width, 40)
+        menu_bar = self._screen.availableGeometry().top() - self._screen.geometry().top()  # macOS menu bar
+        box = QRectF((self.width() - width) / 2, max(menu_bar, 0) + 28, width, 40)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(22, 26, 33, 235))
         p.drawRoundedRect(box, 10, 10)
@@ -197,7 +208,7 @@ class _Overlay(QWidget):
 
     def _tag(self, p: QPainter, at: QPointF, text: str) -> None:
         font = QFont(self.font())
-        font.setPointSizeF(9)
+        font.setPixelSize(12)
         p.setFont(font)
         width = p.fontMetrics().horizontalAdvance(text) + 16
         box = QRectF(at.x(), at.y(), width, 22)

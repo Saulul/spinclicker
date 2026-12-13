@@ -31,14 +31,14 @@ QFrame#card {{
     border: 1px solid {BORDER};
     border-radius: 12px;
 }}
-QLabel#appTitle {{ font-size: 13pt; font-weight: 600; }}
-QLabel#sectionTitle {{ color: {MUTED}; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }}
+QLabel#appTitle {{ font-size: 17px; font-weight: 600; }}
+QLabel#sectionTitle {{ color: {MUTED}; font-size: 11px; font-weight: 600; letter-spacing: 1px; }}
 QLabel#muted {{ color: {MUTED}; }}
-QLabel#small {{ color: {MUTED}; font-size: 8.5pt; }}
-QLabel#bigCount {{ font-size: 30pt; font-weight: 600; }}
+QLabel#small {{ color: {MUTED}; font-size: 11px; }}
+QLabel#bigCount {{ font-size: 40px; font-weight: 600; }}
 QLabel#stepBadge {{
     background: {SURFACE_2}; border: 1px solid {BORDER}; border-radius: 11px;
-    color: {MUTED}; font-size: 8.5pt; font-weight: 600;
+    color: {MUTED}; font-size: 11px; font-weight: 600;
 }}
 QLabel#stepBadge[done="true"] {{ background: {ACCENT}; border-color: {ACCENT}; color: {ON_ACCENT}; }}
 
@@ -51,12 +51,12 @@ QPushButton:pressed {{ background: #1A1E26; }}
 QPushButton:disabled {{ color: {DISABLED}; border-color: #23282F; }}
 QPushButton#primary {{
     background: {ACCENT}; color: {ON_ACCENT}; border: none; font-weight: 600;
-    padding: 10px 14px; font-size: 10.5pt;
+    padding: 10px 14px; font-size: 14px;
 }}
 QPushButton#primary:hover {{ background: {ACCENT_HOVER}; }}
 QPushButton#primary:pressed {{ background: {ACCENT_PRESSED}; }}
 QPushButton#primary:disabled {{ background: #4A3426; color: #8E7766; }}
-QPushButton#stop {{ padding: 10px 14px; font-size: 10.5pt; }}
+QPushButton#stop {{ padding: 10px 14px; font-size: 14px; }}
 QPushButton#clear {{ padding: 5px 7px; color: {MUTED}; }}
 
 QProgressBar {{ background: {SURFACE_2}; border: none; border-radius: 4px; max-height: 8px; }}
@@ -68,7 +68,7 @@ QSpinBox, QDoubleSpinBox, QComboBox {{
 }}
 QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
 QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {{ color: {DISABLED}; }}
-QSpinBox#targetSpin {{ font-size: 13pt; font-weight: 600; padding: 2px 6px; }}
+QSpinBox#targetSpin {{ font-size: 17px; font-weight: 600; padding: 2px 6px; }}
 QComboBox QAbstractItemView {{ background: {SURFACE_2}; border: 1px solid {BORDER}; }}
 
 QSlider::groove:horizontal {{ height: 4px; background: {SURFACE_2}; border-radius: 2px; }}
@@ -88,7 +88,7 @@ QTabBar::tab:hover {{ color: {TEXT}; }}
 
 QPlainTextEdit#log {{
     background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px; padding: 4px;
-    color: {MUTED}; font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.5pt;
+    color: {MUTED}; font-family: "Cascadia Mono", Consolas, Menlo, monospace; font-size: 11px;
 }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: {BORDER}; border-radius: 3px; min-height: 20px; }}
